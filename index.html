@@ -624,6 +624,64 @@
     }
 
     /* ═══════════════════════════════════════════
+   TAP TO START SPLASH (mobile autoplay fix)
+═══════════════════════════════════════════ */
+    #tapSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: linear-gradient(135deg, #ffe0ef 0%, #f3d4ff 50%, #ffd6e8 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      cursor: pointer;
+      transition: opacity 0.6s ease;
+    }
+
+    #tapSplash.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tap-emoji {
+      font-size: 5rem;
+      animation: bounceDeco 1.5s ease-in-out infinite;
+    }
+
+    .tap-title {
+      font-family: 'Pacifico', cursive;
+      font-size: clamp(1.6rem, 7vw, 2.4rem);
+      color: #6b2d6b;
+      text-align: center;
+      text-shadow: 2px 3px 0 #ffb3c6;
+    }
+
+    .tap-sub {
+      font-family: 'Quicksand', sans-serif;
+      font-size: clamp(0.95rem, 3.5vw, 1.1rem);
+      font-weight: 700;
+      color: #a05090;
+      text-align: center;
+      animation: pulseText 2s ease-in-out infinite;
+    }
+
+    @keyframes pulseText {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.6;
+        transform: scale(0.97);
+      }
+    }
+
+    /* ═══════════════════════════════════════════
    UTILITIES
 ═══════════════════════════════════════════ */
     @keyframes fadeUp {
@@ -686,8 +744,15 @@
       <p class="star-row">✨ a tiny apology, from my side ✨</p>
     </section>
 
+    <!-- ══ TAP TO START SPLASH (mobile autoplay fix) ══ -->
+    <div id="tapSplash">
+      <div class="tap-emoji">🌸</div>
+      <div class="tap-title">anyway look at this 💖</div>
+      <div class="tap-sub">✨ Tap Anywhere to start ✨</div>
+    </div>
+
     <!-- ══ MUSIC (autoplay) ══ -->
-    <audio id="bgMusic" src="kittymusic.m4a" autoplay loop style="display:none;"></audio>
+    <audio id="bgMusic" src="kittymusic.m4a" loop style="display:none;"></audio>
 
     <!-- ══ CAROUSEL ══ -->
     <div class="card" style="padding:clamp(16px,4vw,26px) clamp(14px,3.5vw,24px) clamp(20px,4vw,28px);">
@@ -924,26 +989,38 @@
     }, { passive: true });
 
     /* ═══════════════════════════════════════════
-       MUSIC — Web Audio chime melody
-    ═══════════════════════════════════════════ */
-    /* ═══════════════════════════════════════════
-       MUSIC — autoplay kittymusic.m4a
-       Browsers block autoplay until first interaction.
-       We retry on the first click/touch if needed.
+       MUSIC — autoplay fix for mobile
+       iOS/Android block autoplay without user gesture.
+       Splash screen tap unlocks audio on all devices.
     ═══════════════════════════════════════════ */
     const bgMusic = document.getElementById('bgMusic');
     bgMusic.volume = 0.5;
 
-    // Try to play immediately (works if browser allows)
-    bgMusic.play().catch(() => {
-      // Blocked by browser autoplay policy — play on first interaction
-      function startOnInteraction() {
-        bgMusic.play();
-        document.removeEventListener('click', startOnInteraction);
-        document.removeEventListener('touchstart', startOnInteraction);
+    const tapSplash = document.getElementById('tapSplash');
+
+    function dismissSplashAndPlay() {
+      // Try to play music
+      const playPromise = bgMusic.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => { }); // silently ignore if still blocked
       }
-      document.addEventListener('click', startOnInteraction);
-      document.addEventListener('touchstart', startOnInteraction);
+      // Hide splash
+      tapSplash.classList.add('hidden');
+      setTimeout(() => tapSplash.remove(), 700);
+      // Remove listeners
+      tapSplash.removeEventListener('click', dismissSplashAndPlay);
+      tapSplash.removeEventListener('touchstart', dismissSplashAndPlay);
+    }
+
+    // Try autoplay first (works on desktop)
+    bgMusic.play().then(() => {
+      // Autoplay worked (desktop) — hide splash quickly
+      tapSplash.classList.add('hidden');
+      setTimeout(() => tapSplash.remove(), 700);
+    }).catch(() => {
+      // Autoplay blocked (mobile) — show splash, wait for tap
+      tapSplash.addEventListener('click', dismissSplashAndPlay);
+      tapSplash.addEventListener('touchstart', dismissSplashAndPlay, { passive: true });
     });
 
     /* ═══════════════════════════════════════════
